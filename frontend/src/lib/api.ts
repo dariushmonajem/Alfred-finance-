@@ -84,7 +84,7 @@ export const api = {
   voice: (audio: Blob) => {
     const form = new FormData();
     form.append('audio', audio, audio.type.includes('mp4') ? 'voice.mp4' : 'voice.webm');
-    return // speech recognition on the server may take up to two minutes
+    // Speech recognition on the server may take up to two minutes.
     return request<ChatResponse & { transcript: string }>('POST', '/api/voice', form, { timeout: 130_000 });
   },
   tts: (text: string) =>
@@ -92,7 +92,7 @@ export const api = {
   receipt: (image: File) => {
     const form = new FormData();
     form.append('image', image, image.name);
-    // reading the text from a photo can be slow
+    // Reading the text from a photo can be slow.
     return request<{ draft: Draft; ocrText: string; reply: string }>('POST', '/api/receipts', form, { timeout: 130_000 });
   },
   /** Saves a draft after the user confirmed it. */
