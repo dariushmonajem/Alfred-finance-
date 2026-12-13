@@ -58,9 +58,9 @@ Checked on 2026-12-13 (Node v22.23.5):
 
 | Area | Result |
 |---|---|
-| Backend automated tests (`npm test`) | **19 / 19 passed** |
-| Frontend `npm run typecheck` / `npm run build` | **Configured in CI; latest run must be checked** (after fixing a stray `return` in `src/lib/api.ts` that made voice requests return `undefined`) |
-| Frontend automated tests (`npm test`, Vitest) | **3 tests added** — cover only `api.voice`; execution result must be confirmed by CI |
+| Backend automated tests (`npm test`) | **19 / 19 passed in GitHub Actions** |
+| Frontend `npm run typecheck` / `npm run build` | **Passed in GitHub Actions** (after fixing a stray `return` in `src/lib/api.ts` that made voice requests return `undefined`) |
+| Frontend automated tests (`npm test`, Vitest) | **3 / 3 passed in GitHub Actions** — cover only `api.voice`; the rest of the frontend is untested |
 | OCR (Tesseract) and Piper TTS | Written, **not executed** in a real environment (per `ARCHITECTURE.md`) |
 | OCR accuracy, field extraction accuracy, latency, throughput, concurrency, reliability | **Not measured** |
 
