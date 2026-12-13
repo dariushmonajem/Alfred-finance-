@@ -2,62 +2,64 @@
 
 ## 1. Summary
 
-AlFRED Finance is a proposed Persian-language personal finance assistant intended to help an individual record, review, and organize income and expenses. The project emphasizes traceability: financial values should be confirmed by the user, uncertain extraction results should be flagged, and the system should not silently convert guesses into financial facts.
+AlFRED Finance is an early-stage Persian-language personal finance assistant intended to help an individual record, review, and organize income and expenses. The project emphasizes traceability: financial values should be reviewed by the user, uncertain extraction results should not silently become financial facts, and measurement claims should be supported by reproducible evidence.
 
-This is an initial proposal, not a claim that every described capability is already implemented or validated.
+This document distinguishes implemented code from tested behavior, measured performance, and planned research.
 
 ## 2. Problem statement
 
-Manual entry of financial transactions can be time-consuming. Information may arrive as typed text, spoken input, or invoice/receipt images. These sources differ in structure and reliability. A useful assistant must convert input into a reviewable transaction while preserving the original evidence and allowing correction.
+Manual entry of financial transactions can be time-consuming. Information may arrive as typed text, spoken input, or invoice/receipt images. These sources differ in structure and reliability. A useful assistant must convert input into a reviewable transaction while exposing uncertainty and validation failures.
 
 ## 3. Objectives
 
 - Provide a Persian-language workflow for entering income and expenses.
-- Support review and correction before a transaction is committed.
+- Present parsed transaction candidates for user review.
 - Organize transactions by date and category.
-- Produce understandable summaries and reports.
-- Explore voice and image-assisted entry as optional input methods.
-- Preserve uncertainty and provenance instead of fabricating missing values.
+- Produce summaries and reports.
+- Support optional voice and receipt-image input through separate services.
+- Preserve uncertainty rather than fabricating missing values.
 
-## 4. Proposed workflow
+## 4. Current implementation
 
-1. Receive typed text, voice, or an image.
-2. Extract candidate transaction fields.
-3. Normalize dates, Persian/Arabic digits, and currency notation.
-4. Validate arithmetic and required fields.
-5. Present a draft to the user.
-6. Save only after explicit confirmation.
-7. Make the saved record available to reports and export.
+The repository currently contains:
+- A React 19, TypeScript, and Vite frontend.
+- A Node.js/Express backend with SQLite persistence.
+- A rule-based Persian intent and transaction parser.
+- API routes for chat, voice, receipt images, transactions, obligations, calendar, and reports.
+- Optional separate STT and TTS services, plus an OCR worker.
+- Backend automated tests and frontend typecheck/build commands.
 
-The exact workflow must be checked against the uploaded source code and tested before being described as implemented.
+The existence of optional service code does not prove that the required models, system packages, or runtime services have been installed and validated in a production environment.
 
-## 5. Scope
+## 5. User-facing transaction flow
 
-### Initial scope
-- Transaction entry and review.
-- Income/expense organization.
-- Date-aware records and summaries.
-- Persian-language user experience.
+1. Receive typed text, voice, or a receipt image.
+2. Parse candidate fields.
+3. Return a draft to the frontend.
+4. Let the user review the draft.
+5. The frontend sends the confirmed draft to the transaction endpoint.
+6. Reports read persisted transactions.
 
-### Research and future scope
-- OCR-based invoice extraction.
-- Speech-to-text and text-to-speech integration.
-- Robust table and PDF reconstruction.
-- Excel export and data-quality checks.
+The current API endpoint for transaction creation accepts a valid transaction payload directly. The confirmation step is implemented as an application workflow, not as a server-side authorization or approval protocol.
 
-Future scope must not be presented as completed functionality.
+## 6. Scope and future research
 
-## 6. Evaluation
+Current code includes basic transaction management, obligations, Jalali calendar views, and reports. Future research includes robust PDF/table reconstruction, stronger extraction methods, export workflows, and evaluation on a labeled dataset. These future items must not be presented as completed features.
 
-Evaluation should use consented or synthetic documents with sensitive information removed. Report field-level precision, recall, and exact-match accuracy; arithmetic validation rate; processing latency; and failure cases. Publish dataset size, sampling method, software/hardware environment, and metric definitions with every result.
+## 7. Evaluation
 
-## 7. Risks and controls
+Use synthetic or explicitly consented documents with sensitive information removed. Report field-level precision, recall, exact-match accuracy, arithmetic validation rate, processing latency, and failure cases. Publish dataset size, sampling method, software/hardware environment, and metric definitions with every result.
+
+## 8. Risks and controls
 
 - OCR may confuse digits, separators, and totals: require review and validation.
-- Speech recognition may mishear amounts: show recognized text and request confirmation.
-- Date and currency formats may be ambiguous: preserve the raw input and expose normalized values.
-- Personal financial data is sensitive: minimize collection, restrict access, and avoid public test data.
+- Speech recognition may mishear amounts: show recognized text and request user review.
+- Date and currency formats may be ambiguous: validate normalized values.
+- Financial data is sensitive: minimize collection, restrict access, and avoid public test data.
+- A frontend-exposed API key is not a secret and does not provide user authentication.
 
-## 8. Current status
+## 9. Current evidence status
 
-At the time of this document, the GitHub repository contains documentation only. Frontend and backend source archives still need to be uploaded and reviewed. No performance or accuracy results are claimed.
+Backend automated tests are present. GitHub Actions is configured to run backend tests and frontend typecheck/build. There is currently no frontend automated test suite in the repository.
+
+No measured OCR accuracy, speech-recognition accuracy, invoice-field extraction accuracy, latency, throughput, memory use, concurrency, or production reliability results are claimed.
