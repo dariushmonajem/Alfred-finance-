@@ -1,32 +1,82 @@
 # AlFRED Finance
 
-AlFRED is a proposed Persian-language personal finance assistant. This repository currently contains the initial project description and documentation; the frontend and backend source code have not yet been committed to this repository.
+AlFRED is an early-stage Persian-language personal finance assistant. The repository contains a React/TypeScript frontend and a Node.js/Express backend with SQLite storage.
 
-## Project goal
+The project is designed to turn typed text, voice, and receipt-image inputs into reviewable transaction drafts. The frontend provides the confirmation step before it sends a draft to the transaction endpoint.
 
-Provide a Persian-language interface for recording and reviewing personal financial activity. The intended workflows include expense and income entry, transaction review, reporting, and optional use of voice or invoice images.
+## Repository structure
 
-## Current repository status
+```text
+frontend/   React 19, TypeScript, Vite, Tailwind CSS
+backend/    Express API, SQLite, rule-based Persian parsing
+docs/       Proposal, architecture, evaluation plan, limitations
+.github/    GitHub Actions workflows
+```
 
-- `README.md` — project overview and status.
-- `docs/` — initial proposal, architecture outline, evaluation plan, and limitations.
-- Frontend/backend source archives are not currently present in this GitHub repository.
+## Implemented code paths
 
-## Technology information
+- Text input through `POST /api/chat`.
+- Voice input through `POST /api/voice`, when the STT service is configured.
+- Receipt-image input through `POST /api/receipts`, when OCR is enabled.
+- Transaction creation, listing, and deletion.
+- Obligations (loans, credit purchases, bills), including payment recording.
+- Jalali calendar endpoints and month/quarter/year reports.
+- Optional TTS and STT services run as separate processes.
+- SQLite persistence; amounts are stored as integer Toman and dates as Gregorian ISO strings.
 
-Earlier supplied project materials were described as using React, TypeScript, and Vite for the frontend, and Node.js/Express with SQLite for the backend. Optional speech and OCR components were also described. These details have not been independently re-verified against source files in this repository. Treat them as provisional until the source code is uploaded and inspected.
+The intent parser in `backend/agent-core` is rule-based. The presence of OCR/STT/TTS code does not establish that the optional Python models and external engines are installed or operational in every deployment.
 
-## Research integrity
+## Development
 
-No benchmark results are claimed. OCR accuracy, invoice-field extraction accuracy, latency, throughput, concurrency, and production reliability must be measured before being reported.
+Requirements: Node.js 22 or newer.
 
-Separate each capability into:
-1. Implemented — present in source code.
-2. Tested — verified by a reproducible test.
-3. Measured — evaluated with a defined dataset and metric.
-4. Planned — proposed but not yet implemented.
+Backend:
 
-Do not publish real financial records, personal identifiers, API keys, or confidential customer documents.
+```bash
+cd backend
+npm ci
+npm test
+npm start
+```
+
+Frontend (in another terminal):
+
+```bash
+cd frontend
+npm ci
+npm run typecheck
+npm run build
+npm run dev
+```
+
+The Vite development server proxies `/api` and `/health` to `PROXY_TARGET` (default: `http://localhost:4000`). See each package's `.env.example` for configuration.
+
+## Automated checks
+
+GitHub Actions runs:
+- Backend Node.js test suite with `npm test`.
+- Frontend TypeScript typecheck and production build.
+
+There is currently no frontend automated test suite in the repository. Do not describe frontend behavior as tested until such tests are added and pass.
+
+## Research integrity and measurement
+
+No measured OCR accuracy, Persian speech-recognition accuracy, invoice-field extraction accuracy, latency, throughput, memory use, concurrency limit, or production reliability result is claimed.
+
+Keep these states separate:
+1. **Implemented** — code exists.
+2. **Tested** — a reproducible test passes.
+3. **Measured** — evaluated with a defined dataset, metric, and environment.
+4. **Planned** — not yet implemented.
+
+For evaluation, use synthetic or explicitly consented data. Do not publish real financial records, personal identifiers, API keys, or confidential invoices.
+
+## Security notes
+
+- The backend API key is optional in development; configure `ALFRED_API_KEY` in a deployment.
+- A value prefixed with `VITE_` is included in browser-visible frontend code. `VITE_API_KEY` is therefore not a secret and must not be treated as user authentication.
+- The current backend is single-user and does not implement user accounts or per-user data isolation.
+- Review repository visibility before adding real data, credentials, database files, or customer documents.
 
 ## License
 
