@@ -1,70 +1,36 @@
 # AlFRED Finance — Evaluation Plan
 
-## Purpose
-
-Define reproducible tests before making claims about correctness, speed, or reliability. Automated functional tests and empirical benchmarks are separate evidence types.
-
 ## Existing automated test coverage
 
-The backend uses Node.js' built-in test runner. The current test files cover:
+The backend uses Node.js' built-in test runner. The existing suite covers Persian amount parsing, intent classification, Jalali date conversion, receipt-total parsing, chat/draft/save/report flows, transaction validation, obligation payments, calendar status, API-key enforcement, and injected/fake OCR/STT/TTS worker behavior.
 
-- Persian amount parsing, intent classification, Jalali date conversion, and receipt-total parsing.
-- The chat-to-draft-to-save-to-report flow.
-- Transaction input validation.
-- Obligation payment behavior, including prevention of duplicate payment.
-- Calendar overdue status and API-key enforcement.
-- Injected STT/TTS/OCR service behavior and unconfigured-service responses.
-- Python worker serialization, error handling, crash recovery, timeout recovery, and selected TTS/STT service behavior.
+The frontend uses Vitest. Three automated tests cover only `api.voice`:
+1. Voice upload request and non-undefined response.
+2. MP4 recording filename selection.
+3. HTTP 503 mapping to a Persian `ApiError`.
 
-GitHub Actions runs the backend test suite. It also runs frontend TypeScript typechecking and a production build.
-
-There is currently no frontend automated test suite. In particular, browser-side API request behavior, voice-upload filename selection, and frontend error mapping are not covered by automated frontend tests.
+These tests do not establish coverage of the rest of the frontend. CI is configured to run backend tests, frontend typecheck, frontend tests, and frontend production build.
 
 ## Functional tests still required
 
-| Area | Test | Expected result | Current status |
-|---|---|---|---|
-| Transaction entry | Valid income/expense input | Draft contains intended fields | Backend parser/API tests exist |
-| Confirmation | User rejects a draft | No transaction is committed | Frontend flow not automated |
-| Confirmation | User confirms a draft | Exactly one transaction is saved | Backend save path tested; frontend flow not automated |
-| Date handling | Supported Persian/Jalali date | Stored and displayed date is consistent | Backend tests exist |
-| Arithmetic | Line items and total disagree | Discrepancy is flagged | Not established by current tests |
-| Reports | Known transaction fixture | Report totals match independently calculated totals | Backend API test exists |
-| Frontend API | Voice upload, request payload, and error mapping | Correct request and typed response/error | No frontend test suite yet |
+- Frontend tests for other API methods, forms, navigation, and confirmation flow.
+- Browser-level tests for user-visible workflows.
+- OCR/STT tests against real models and a labeled dataset.
+- Validation that uncertain amounts/dates are surfaced for review.
+- End-to-end tests for obligation payment and ledger consistency.
 
-## Test data
+## OCR and speech metrics
 
-- Use synthetic invoices or documents with known ground truth, or documents used with explicit permission.
-- Remove names, addresses, account numbers, phone numbers, and other identifying details.
-- Record document type, language, image quality, and ground-truth fields.
-- Keep a fixed test set separate from development examples.
-
-## OCR metrics
-
-For each extracted field, report:
-- Exact-match accuracy.
-- Precision, recall, and F1 where applicable.
-- Character error rate for text fields.
-- Numeric-field error rate for amounts and dates.
-- Percentage of documents requiring manual correction.
-
-Define normalization rules before scoring. Do not count a normalized value as correct if the normalization changes the financial meaning.
+For each field, report exact-match accuracy, precision, recall, F1 where applicable, character error rate, numeric-field error rate, and manual-correction rate. Define normalization rules before scoring.
 
 ## Performance metrics
 
-Measure:
-- End-to-end processing time (milliseconds or seconds).
-- Median and 95th-percentile latency.
-- Throughput (documents/minute) under a stated workload.
-- Peak memory use (MB).
-- Failure rate over a stated number of trials.
-
-Record hardware, operating system, software versions, input size, and whether processing is local or remote.
+Measure end-to-end latency, median and 95th-percentile latency, throughput, peak memory, and failure rate. Record hardware, operating system, software versions, input size, workload, and whether processing is local or remote.
 
 ## Reproducibility
 
-Publish the test-set size, test procedure, metric formulas, environment, and raw aggregate results. Do not report a single accuracy or speed number without this context.
+Publish dataset size, sampling method, metric definitions, environment, and aggregate results. Use synthetic or explicitly consented data and remove personal identifiers.
 
 ## Current measurement status
 
-No measured OCR accuracy, Persian speech-recognition accuracy, invoice-field extraction accuracy, latency, throughput, concurrency, memory, or production reliability results are available in this repository. CI pass status must be read from the corresponding GitHub Actions run; adding a workflow does not itself establish a passing result.
+No measured OCR accuracy, Persian speech-recognition accuracy, invoice-field extraction accuracy, latency, throughput, concurrency, memory, or production reliability results are available. A configured CI workflow is not evidence of a passing run; check the corresponding GitHub Actions result.

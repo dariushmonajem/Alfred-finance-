@@ -1,70 +1,54 @@
 # AlFRED Finance — System Architecture
 
-## 1. Verified repository structure
+## Runtime topology
 
 ```text
-frontend/   React 19 + TypeScript + Vite + Tailwind CSS
-backend/
-  main-server/   Express API and SQLite repository
-  agent-core/    Rule-based Persian intent and transaction parsing
-  tools/         Receipt OCR adapter and Python worker
-  stt/           Speech-to-text service and Python worker
-  tts/           Text-to-speech service and Python worker
-  shared/        Node-to-Python worker bridge
-  test/          Node.js automated tests
-docs/        Project and evaluation documents
-.github/     GitHub Actions workflows
+Frontend (React, RTL)
+   | HTTP + x-api-key
+   v
+main-server ---- agent-core (library, same Node.js process)
+   |  |---- tools (OCR via Python worker)
+   |  |---- HTTP ---> tts (127.0.0.1:4001) ---> Python worker (edge-tts | Piper)
+   |  |---- HTTP ---> stt (127.0.0.1:4002) ---> Python worker (faster-whisper)
+   v
+SQLite
 ```
 
-## 2. Runtime topology
+## Decisions and rationale
 
-```text
-Browser (React)
-    |
-    | HTTP; optional x-api-key header
-    v
-Vite dev proxy (development only)
-    |
-    v
-Express main-server (:4000)
-    |---- agent-core (same Node.js process)
-    |---- tools / OCR worker (when enabled)
-    |---- HTTP ---> STT service (:4002, optional)
-    |                  |
-    |                  +--> faster-whisper Python worker
-    |---- HTTP ---> TTS service (:4001, optional)
-    |                  |
-    |                  +--> edge-tts or Piper Python worker
-    |
-    v
-SQLite database
-```
+| Decision | Rationale |
+|---|---|
+| main-server, agent-core, and tools share one process | Data volume and user count are small; extra microservices would add failure modes and operational complexity. |
+| TTS and STT run as separate processes | They are heavier, require Python, and should be restartable independently. |
+| Persistent Python workers use JSON Lines | Model startup takes seconds; the earlier Audio implementation spawned a fresh process for each request. |
+| Amounts are integer Toman | Avoids decimal representation errors; Rial input is converted to Toman during parsing. |
+| Dates are stored as Gregorian ISO and displayed as Jalali | Simplifies sorting and date-range queries. |
+| “Today” follows Tehran time | Avoids date-boundary errors when the server runs in UTC. |
+| The assistant returns drafts | OCR/STT errors should not silently become ledger entries. |
+| Installment payment and expense creation share one DB transaction | Both changes commit, or neither does. |
 
-The frontend development proxy forwards `/api` and `/health` to the backend. It is not a production reverse proxy configuration.
+## Decision engine contract
 
-## 3. Main data contracts
+`agent-core/interpret.js` is currently rule-based (keywords and amount parsing). Its contract is:
 
-- Transaction amounts are positive integer Toman values.
-- Transaction dates are stored as Gregorian ISO date strings; Jalali dates are accepted by the API and converted.
-- The backend uses Tehran-local date logic for "today".
-- The intent parser returns one of: `expense`, `income`, `report`, `debts`, or `unknown`.
-- Chat, voice, and receipt parsing return candidate drafts; the frontend confirmation flow then calls `POST /api/transactions`.
-- Paying an obligation updates its status and creates the matching expense in one SQLite transaction.
+`interpret(text, {now, source}) → {intent, draft? | period? }`
 
-## 4. API and service boundaries
+Supported intents: `expense | income | report | debts | unknown`.
 
-The Express application exposes routes for chat, voice, TTS, receipt OCR, transactions, obligations, calendar, reports, metadata, and health. See `backend/docs/API.md` for request/response details.
+A more advanced engine (language model or JEV) must return the same shape and can be injected through `createAgent({ interpret })`, leaving the rest of the system unchanged. JEV is not defined in this repository; its API contract is required before implementing a client.
 
-The main server can run without optional STT/TTS/OCR services. Unconfigured optional endpoints return a service-unavailable response where applicable.
+## Security
 
-## 5. Security and deployment caveats
+- `ALFRED_API_KEY` protects `/api/*` using a time-constant comparison; without it, the server warns that the API is unauthenticated.
+- TTS/STT listen on `127.0.0.1` and require `ALFRED_INTERNAL_KEY`.
+- Uploads accept `audio/*` and `image/*`, up to 10 MB, held in memory. Temporary extensions are derived from a MIME allowlist, not the user filename.
+- SQL queries are parameterized.
+- `VITE_API_KEY` is bundled into client code and is not a secret.
 
-- `ALFRED_API_KEY`, when configured, is checked on `/api/*`; without it, the API is open to reachable clients.
-- `VITE_API_KEY` is bundled into frontend code and is visible to browser users. It must not be treated as a secret or authentication system.
-- The application currently has no user login or per-user data isolation.
-- Optional internal service keys and network binding must be configured according to the deployment environment.
-- Do not commit real database files, credentials, or customer documents.
+## Not yet implemented or verified
 
-## 6. Verification status
-
-GitHub Actions runs backend tests and frontend typecheck/build. This does not validate OCR/STT/TTS model quality or production deployment behavior. No latency, accuracy, throughput, memory, concurrency, or reliability benchmarks are currently claimed.
+- User accounts and login; the application is currently single-user.
+- Transaction editing (delete and recreate is the current workaround).
+- The “More/Settings” frontend page is a placeholder.
+- Piper and OCR code have not been executed on the target machine because model/system dependencies were unavailable.
+- The three frontend tests cover only `api.voice`; other frontend modules are not covered by automated frontend tests.

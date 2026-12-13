@@ -1,83 +1,122 @@
 # AlFRED Finance
 
-AlFRED is an early-stage Persian-language personal finance assistant. The repository contains a React/TypeScript frontend and a Node.js/Express backend with SQLite storage.
+AlFRED is a Persian-language (RTL) personal finance assistant. You can record expenses and income by text, voice, or a receipt photo, track instalments and debts on a Jalali calendar, and see monthly, quarterly, and yearly reports.
 
-The project is designed to turn typed text, voice, and receipt-image inputs into reviewable transaction drafts. The frontend provides the confirmation step before it sends a draft to the transaction endpoint.
+**Status: early implementation.** Both a frontend and a backend exist in this repository. The backend has automated tests; the frontend has three automated tests covering only `api.voice`. No accuracy or performance benchmarks have been run (see [Testing and evaluation status](#testing-and-evaluation-status)).
+
+## Implemented features
+
+Based on the source code and its documentation:
+
+- **Chat assistant:** rule-based Persian intent detection (expense, income, report, debts) with amount, Jalali-date, and category extraction.
+- **Draft-and-confirm flow:** `/api/chat`, `/api/voice`, and `/api/receipts` return only a *draft*. A transaction is saved only after the user confirms and the frontend calls `POST /api/transactions`.
+- **Transactions and obligations:** create, list, and delete transactions; create instalments/debts and mark them paid (payment also records the expense in one database transaction).
+- **Jalali calendar:** monthly view with per-day events and overdue markers.
+- **Reports:** period totals, category shares, bar series, and comparison with the previous period.
+- **Optional services:** speech-to-text (`faster-whisper`), text-to-speech (`edge-tts`, optional Piper), and receipt OCR (`pytesseract` + Tesseract with Persian data). The main server runs without them; the related endpoints return `503`.
+
+## Architecture
+
+```
+Frontend (React, RTL)
+   │  HTTP + x-api-key
+   ▼
+main-server ──── agent-core (library, same process)
+   │   │  └─ tools (OCR → Python worker)
+   │   ├──HTTP──► tts (127.0.0.1:4001) ──► Python worker (edge-tts | piper)
+   │   └──HTTP──► stt (127.0.0.1:4002) ──► Python worker (faster-whisper)
+   ▼
+SQLite
+```
+
+Key decisions (details in `alfred-backend-v2/docs/ARCHITECTURE.md`): amounts are integer Toman; dates are stored as Gregorian ISO and displayed as Jalali; "today" follows Tehran time; the assistant never writes to the ledger without confirmation.
+
+## Technologies
+
+- **Frontend:** React 19, TypeScript, Vite, React Router, Tailwind CSS 4, Vazirmatn font, Lucide icons.
+- **Backend:** Node.js ≥ 22, Express 4, `better-sqlite3`, `jalaali-js`, `multer`.
+- **Python workers:** `faster-whisper` (STT), `edge-tts` / Piper (TTS), `pytesseract` + Pillow (OCR).
 
 ## Repository structure
 
-```text
-frontend/   React 19, TypeScript, Vite, Tailwind CSS
-backend/    Express API, SQLite, rule-based Persian parsing
-docs/       Proposal, architecture, evaluation plan, limitations
-.github/    GitHub Actions workflows
+```
+alfred-alfred-frontend/       React + Vite app (pages: Home, Voice, Receipt, Calendar, Reports, Chat)
+alfred-backend-v2/
+  main-server/         Express API + SQLite
+  agent-core/          Persian intent, amount, date, category, reply logic
+  tools/               Receipt OCR
+  tts/  stt/           Optional speech services (Node server + Python worker)
+  shared/              Node↔Python persistent worker bridge
+  test/                Automated tests
+  docs/                ARCHITECTURE.md, API.md
+docs/                  Proposal, architecture notes, evaluation plan, limitations
 ```
 
-## Implemented code paths
+## Testing and evaluation status
 
-- Text input through `POST /api/chat`.
-- Voice input through `POST /api/voice`, when the STT service is configured.
-- Receipt-image input through `POST /api/receipts`, when OCR is enabled.
-- Transaction creation, listing, and deletion.
-- Obligations (loans, credit purchases, bills), including payment recording.
-- Jalali calendar endpoints and month/quarter/year reports.
-- Optional TTS and STT services run as separate processes.
-- SQLite persistence; amounts are stored as integer Toman and dates as Gregorian ISO strings.
+Checked on 2026-12-13 (Node v22.23.5):
 
-The intent parser in `backend/agent-core` is rule-based. The presence of OCR/STT/TTS code does not establish that the optional Python models and external engines are installed or operational in every deployment.
+| Area | Result |
+|---|---|
+| Backend automated tests (`npm test`) | **19 / 19 passed** |
+| Frontend `npm run typecheck` / `npm run build` | **Configured in CI; latest run must be checked** (after fixing a stray `return` in `src/lib/api.ts` that made voice requests return `undefined`) |
+| Frontend automated tests (`npm test`, Vitest) | **3 tests added** — cover only `api.voice`; execution result must be confirmed by CI |
+| OCR (Tesseract) and Piper TTS | Written, **not executed** in a real environment (per `ARCHITECTURE.md`) |
+| OCR accuracy, field extraction accuracy, latency, throughput, concurrency, reliability | **Not measured** |
 
-## Development
+The backend tests cover amount/date parsing, intent detection, the chat → draft → confirm → report flow, transaction validation, API-key enforcement, 503/502 degradation, the Python worker bridge, and the TTS/STT services using injected or fake workers. They do not exercise real speech or OCR models. The evaluation protocol is in `docs/EVALUATION_PLAN.md`; no results are claimed.
 
-Requirements: Node.js 22 or newer.
+## Current limitations
 
-Backend:
+- Single-user only; there are no accounts or login.
+- The assistant is rule-based (keywords + amount parsing). A smarter engine can replace it through `createAgent({ interpret })`.
+- Transactions cannot be edited (delete and re-create instead).
+- The frontend "More/Settings" page is a placeholder.
+- `VITE_API_KEY` is visible to anyone who opens the frontend; it is a development convenience, not authentication.
+- Advanced PDF restoration, table reconstruction, and PDF-to-Excel export are **proposed future work**, not implemented.
+
+See `docs/LIMITATIONS.md` for the full list of risks and unmeasured claims.
+
+## Getting started
+
+**Backend**
 
 ```bash
-cd backend
-npm ci
+cd alfred-backend-v2
+npm install
+cp .env.example .env        # set ALFRED_API_KEY and ALFRED_INTERNAL_KEY
 npm test
-npm start
+npm start                   # main-server on :4000
+
+# optional, one terminal each
+pip install -r tts/requirements.txt && npm run start:tts
+pip install -r stt/requirements.txt && npm run start:stt
+# receipt OCR: set ENABLE_OCR=1, pip install -r tools/requirements.txt,
+# and install system Tesseract with Persian data (tesseract-ocr-fas)
 ```
 
-Frontend (in another terminal):
+**Frontend**
 
 ```bash
-cd frontend
-npm ci
-npm run typecheck
-npm run build
+cd alfred-frontend
+npm install
+cp .env.example .env
 npm run dev
 ```
 
-The Vite development server proxies `/api` and `/health` to `PROXY_TARGET` (default: `http://localhost:4000`). See each package's `.env.example` for configuration.
+## Security and privacy
 
-## Automated checks
+- Never commit real `.env` files or API keys (`.gitignore` excludes them; only `.env.example` is tracked).
+- Set `ALFRED_API_KEY` outside local development; without it the server warns that the API is unauthenticated.
+- TTS/STT listen on `127.0.0.1` and require an internal key.
+- Uploads accept only `audio/*` and `image/*` (max 10 MB, held in memory); SQL queries are parameterized.
+- Financial data lives in a local SQLite file (`*.db` is git-ignored). Do not publish real receipts or ledgers; remove personal data from any examples.
+- TTS with `edge-tts` is an online engine and sends the reply text to an external service; use Piper for offline operation.
 
-GitHub Actions runs:
-- Backend Node.js test suite with `npm test`.
-- Frontend TypeScript typecheck and production build.
+## Research integrity
 
-There is currently no frontend automated test suite in the repository. Do not describe frontend behavior as tested until such tests are added and pass.
-
-## Research integrity and measurement
-
-No measured OCR accuracy, Persian speech-recognition accuracy, invoice-field extraction accuracy, latency, throughput, memory use, concurrency limit, or production reliability result is claimed.
-
-Keep these states separate:
-1. **Implemented** — code exists.
-2. **Tested** — a reproducible test passes.
-3. **Measured** — evaluated with a defined dataset, metric, and environment.
-4. **Planned** — not yet implemented.
-
-For evaluation, use synthetic or explicitly consented data. Do not publish real financial records, personal identifiers, API keys, or confidential invoices.
-
-## Security notes
-
-- The backend API key is optional in development; configure `ALFRED_API_KEY` in a deployment.
-- A value prefixed with `VITE_` is included in browser-visible frontend code. `VITE_API_KEY` is therefore not a secret and must not be treated as user authentication.
-- The current backend is single-user and does not implement user accounts or per-user data isolation.
-- Review repository visibility before adding real data, credentials, database files, or customer documents.
+Keep implemented, tested, and measured claims separate. Do not report accuracy, speed, or capacity without documented tests. Preserve original uploads, keep raw OCR output, and flag uncertain financial values instead of guessing.
 
 ## License
 
-No license has been assigned. Review ownership and third-party dependency licenses before choosing one.
+No license has been assigned yet. Until one is added, all rights are reserved by the author. Review third-party dependency licenses before choosing one.

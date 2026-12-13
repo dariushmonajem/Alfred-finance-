@@ -1,65 +1,35 @@
 # AlFRED Finance — Initial Project Proposal
 
-## 1. Summary
+## Summary
+AlFRED Finance is an early-stage Persian-language personal finance assistant intended to help an individual record, review, and organize income and expenses. The project emphasizes traceability: uncertain extraction results should not silently become financial facts, and measurement claims must be supported by reproducible evidence.
 
-AlFRED Finance is an early-stage Persian-language personal finance assistant intended to help an individual record, review, and organize income and expenses. The project emphasizes traceability: financial values should be reviewed by the user, uncertain extraction results should not silently become financial facts, and measurement claims should be supported by reproducible evidence.
+## Problem
+Financial information may arrive as typed text, spoken input, or receipt images. These sources differ in structure and reliability. The system should convert them into reviewable transaction candidates and expose uncertainty.
 
-This document distinguishes implemented code from tested behavior, measured performance, and planned research.
+## Objectives
+- Persian-language income and expense entry.
+- Draft generation from text, voice, and receipt images.
+- User review before the normal transaction-save workflow.
+- Transaction, obligation, Jalali calendar, and report views.
+- Evidence-based evaluation of extraction quality and performance.
 
-## 2. Problem statement
+## Current implementation
+The repository contains a React 19 / TypeScript / Vite frontend and a Node.js / Express backend with SQLite. The backend includes a rule-based Persian parser, API routes for chat, voice, receipts, transactions, obligations, calendar, and reports, plus optional STT/TTS services and an OCR worker. The frontend has three Vitest tests for `api.voice`; the rest of the frontend is not covered by automated tests.
 
-Manual entry of financial transactions can be time-consuming. Information may arrive as typed text, spoken input, or invoice/receipt images. These sources differ in structure and reliability. A useful assistant must convert input into a reviewable transaction while exposing uncertainty and validation failures.
+The normal UI workflow presents a draft for confirmation before saving. The transaction-creation API itself accepts a valid transaction payload directly; confirmation is therefore an application workflow, not a server-side approval or authorization protocol.
 
-## 3. Objectives
+## Architecture decisions
+The main server, agent core, and OCR tools share one Node.js process. TTS and STT run separately because they are heavier Python-backed services. Persistent Python workers communicate using JSON Lines. Amounts are stored as integer Toman, dates as Gregorian ISO and displayed as Jalali, and “today” follows Tehran time. Installment payment and its expense record are intended to be atomic in one SQLite transaction.
 
-- Provide a Persian-language workflow for entering income and expenses.
-- Present parsed transaction candidates for user review.
-- Organize transactions by date and category.
-- Produce summaries and reports.
-- Support optional voice and receipt-image input through separate services.
-- Preserve uncertainty rather than fabricating missing values.
+## Evaluation
+Use synthetic or explicitly consented documents with sensitive information removed. Report field-level exact-match accuracy, precision, recall, F1, character error rate, arithmetic validation rate, latency, throughput, and failure cases. Publish dataset size, sampling method, metric definitions, and software/hardware environment.
 
-## 4. Current implementation
-
-The repository currently contains:
-- A React 19, TypeScript, and Vite frontend.
-- A Node.js/Express backend with SQLite persistence.
-- A rule-based Persian intent and transaction parser.
-- API routes for chat, voice, receipt images, transactions, obligations, calendar, and reports.
-- Optional separate STT and TTS services, plus an OCR worker.
-- Backend automated tests and frontend typecheck/build commands.
-
-The existence of optional service code does not prove that the required models, system packages, or runtime services have been installed and validated in a production environment.
-
-## 5. User-facing transaction flow
-
-1. Receive typed text, voice, or a receipt image.
-2. Parse candidate fields.
-3. Return a draft to the frontend.
-4. Let the user review the draft.
-5. The frontend sends the confirmed draft to the transaction endpoint.
-6. Reports read persisted transactions.
-
-The current API endpoint for transaction creation accepts a valid transaction payload directly. The confirmation step is implemented as an application workflow, not as a server-side authorization or approval protocol.
-
-## 6. Scope and future research
-
-Current code includes basic transaction management, obligations, Jalali calendar views, and reports. Future research includes robust PDF/table reconstruction, stronger extraction methods, export workflows, and evaluation on a labeled dataset. These future items must not be presented as completed features.
-
-## 7. Evaluation
-
-Use synthetic or explicitly consented documents with sensitive information removed. Report field-level precision, recall, exact-match accuracy, arithmetic validation rate, processing latency, and failure cases. Publish dataset size, sampling method, software/hardware environment, and metric definitions with every result.
-
-## 8. Risks and controls
-
+## Risks and controls
 - OCR may confuse digits, separators, and totals: require review and validation.
-- Speech recognition may mishear amounts: show recognized text and request user review.
+- Speech recognition may mishear amounts: show recognized text and request review.
 - Date and currency formats may be ambiguous: validate normalized values.
-- Financial data is sensitive: minimize collection, restrict access, and avoid public test data.
+- Financial data is sensitive: minimize collection and avoid public test data.
 - A frontend-exposed API key is not a secret and does not provide user authentication.
 
-## 9. Current evidence status
-
-Backend automated tests are present. GitHub Actions is configured to run backend tests and frontend typecheck/build. There is currently no frontend automated test suite in the repository.
-
-No measured OCR accuracy, speech-recognition accuracy, invoice-field extraction accuracy, latency, throughput, memory use, concurrency, or production reliability results are claimed.
+## Current evidence status
+The backend has automated tests. Three frontend tests cover only `api.voice`. CI is configured for backend tests, frontend typecheck, frontend tests, and frontend build; actual pass status must be verified from a GitHub Actions run. No measured OCR accuracy, speech accuracy, latency, throughput, memory, concurrency, or production reliability results are claimed.
